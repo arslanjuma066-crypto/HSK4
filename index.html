@@ -27,20 +27,20 @@ const el=(t,txt,c,f)=>{const e=document.createElement(t);e.textContent=txt;if(c)
 const say=t=>{try{const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){}};
 let S;
 function home(){m.innerHTML='';el('h1','Мои слова HSK 4A');el('p','Опыт: '+P.xp+' XP. Слов без жёлтого: '+ALL.length);
-U.forEach((u,i)=>{const n=u.filter(w=>P.k[w[0]]>1).length;el('button',i+1,'node'+(n==u.length?' go':''),()=>unit(i));el('div','Юнит '+(i+1)+': выучено '+n+' из '+u.length)});scrollTo(0,0)}
+el('button','🔁 Повторение','w go',review);U.forEach((u,i)=>{const n=u.filter(w=>P.k[w[0]]>1).length;el('button',i+1,'node'+(n==u.length?' go':''),()=>unit(i));el('div','Юнит '+(i+1)+': выучено '+n+' из '+u.length)});scrollTo(0,0)}
 function unit(i){m.innerHTML='';el('button','← Все юниты','',home);el('h2','Юнит '+(i+1));
 el('button','Учить слова','w go',()=>lesson(i));el('button','Составить предложение','w',()=>{S={i,q:[{s:1}],n:0,t:1,h:5};next()});
-el('p','Нажми на слово, чтобы услышать его.');
+el('button','✍️ Пропись','w',()=>write(i,0));el('p','Нажми на слово, чтобы услышать его.');
 U[i].forEach(w=>{const r=el('div','','row',()=>say(w[0]));for(const t of [w[0]+' '+w[1],w[2]]){const s=document.createElement('span');s.textContent=t;r.append(s)}});scrollTo(0,0)}
 function lesson(i){const ws=mix(U[i]).sort((a,b)=>(P.k[a[0]]||0)-(P.k[b[0]]||0)).slice(0,8);
 const q=[];for(let j=0;j<ws.length;j+=4){const g=ws.slice(j,j+4);q.push(...g.map(w=>({w,l:1})),...mix(g.map(w=>({w,t:0}))),...mix(g.map(w=>({w,t:1+Math.floor(Math.random()*2)}))))}q.push({s:1},{s:1});S={i,q,n:0,t:q.length,h:5};next()}
-function next(){m.innerHTML='';const top=el('div','','top');top.innerHTML='<button>✕</button><div class="bar"><i style="width:'+100*S.n/S.t+'%"></i></div><b>❤️ '+S.h+'</b>';top.firstChild.onclick=()=>unit(S.i);
-const c=S.q[0];if(!c||!S.h){el('div',S.h?'🎉':'💔','big');el('h2',S.h?'Урок пройден!':'Жизни закончились');el('button',S.h?'Дальше':'Попробовать снова','w go',()=>S.h?unit(S.i):lesson(S.i));return}
+function next(){m.innerHTML='';const top=el('div','','top');top.innerHTML='<button>✕</button><div class="bar"><i style="width:'+100*S.n/S.t+'%"></i></div><b>❤️ '+S.h+'</b>';top.firstChild.onclick=back;
+const c=S.q[0];if(!c||!S.h){el('div',S.h?'🎉':'💔','big');el('h2',S.h?'Урок пройден!':'Жизни закончились');el('button',S.h?'Дальше':'Попробовать снова','w go',()=>S.h?back():S.i==null?review():lesson(S.i));return}
 c.s?sentence():c.l?learn(c):quiz(c)}
 function learn({w}){const [h,py,ru]=w;el('h2','Запомни новое слово');el('div',h,'big');el('p',py);el('h3',ru);el('button','🔊 Послушать','w',()=>say(h));el('button','Запомнил, дальше','w go',()=>{S.q.shift();S.n++;next()});say(h)}
 function quiz({w,t}){const [h,py,ru]=w;
 el('h2',['Что значит это слово?','Как это по-китайски?','Выбери пиньинь'][t]);el('div',t==1?ru:h,'big');if(t!=1)el('button','🔊','',()=>say(h));
-const k=[2,0,1][t],opts=[w];for(const x of mix(U[S.i]).concat(mix(ALL))){if(opts.length==4)break;if(!opts.some(o=>o[k]==x[k]))opts.push(x)}
+const k=[2,0,1][t],opts=[w];for(const x of mix(U[S.i]||[]).concat(mix(ALL))){if(opts.length==4)break;if(!opts.some(o=>o[k]==x[k]))opts.push(x)}
 let done=false;const bs=mix(opts).map(o=>{const b=el('button',o[k],'w',()=>{if(done)return;done=true;const good=o===w;b.classList.add(good?'ok':'no');bs.find(x=>x.textContent==w[k]).classList.add('ok');
 const c=S.q.shift();if(good){S.n++;P.xp+=5;P.k[h]=(P.k[h]||0)+1}else{S.h--;P.k[h]=0;S.q.push(c)}save();say(h);
 el('p',(good?'Верно! ':'Неверно. ')+h+' · '+py+' · '+ru);el('button','Продолжить','w go',next).scrollIntoView()});return b})}
@@ -54,5 +54,14 @@ if(ai){out.textContent='Проверяю…';try{const r=await ai.json('Ты у�
 out.textContent=(good?'✅ ':'✏️ ')+msg;
 if(good){S.q.shift();S.n++;P.xp+=15;save();btn.remove();skip.remove();el('button','Продолжить','w go',next)}else btn.disabled=false});
 const skip=el('button','Пропустить','w',()=>{S.q.shift();S.n++;next()});m.append(out)}
+const back=()=>S.i==null?home():unit(S.i);
+function review(){const ws=mix(ALL.filter(w=>w[0] in P.k)).sort((a,b)=>P.k[a[0]]-P.k[b[0]]).slice(0,12);if(!ws.length){alertText('Сначала пройди хотя бы один урок');return}const q=mix(ws.map(w=>({w,t:Math.floor(Math.random()*3)})));S={i:null,q,n:0,t:q.length,h:5};next()}
+function alertText(t){el('p',t).scrollIntoView()}
+function write(i,n){const [h,py,ru]=U[i][n];let hint=true;m.innerHTML='';el('button','← Юнит '+(i+1),'',()=>unit(i));el('h2','Пропись: '+(n+1)+' из '+U[i].length);el('p',h+' · '+py+' · '+ru);
+const c=el('canvas','');c.width=c.height=600;c.style.cssText='width:100%;max-width:340px;touch-action:none;border:2px solid var(--line);border-radius:14px';const x=c.getContext('2d');
+const draw=()=>{x.clearRect(0,0,600,600);x.strokeStyle='#8886';x.lineWidth=2;x.setLineDash([10,10]);x.beginPath();x.moveTo(300,0);x.lineTo(300,600);x.moveTo(0,300);x.lineTo(600,300);x.stroke();x.setLineDash([]);if(hint){x.fillStyle='#8885';x.textAlign='center';x.textBaseline='middle';x.font=Math.min(440,560/h.length)+'px KaiTi,STKaiti,serif';x.fillText(h,300,300)}};draw();
+let on=false;const at=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*600/c.clientWidth,(e.clientY-r.top)*600/c.clientHeight]};
+c.onpointerdown=e=>{on=true;c.setPointerCapture(e.pointerId);x.strokeStyle=getComputedStyle(c).color;x.lineWidth=16;x.lineCap=x.lineJoin='round';x.beginPath();x.moveTo(...at(e))};c.onpointermove=e=>{if(on){x.lineTo(...at(e));x.stroke()}};c.onpointerup=c.onpointercancel=()=>on=false;
+el('button','Стереть','w',draw);el('button','Подсказка: вкл / выкл','w',()=>{hint=!hint;draw()});el('button','🔊 Послушать','w',()=>say(h));el('button','Следующее слово','w go',()=>write(i,(n+1)%U[i].length));scrollTo(0,0)}
 home();
 </script>
